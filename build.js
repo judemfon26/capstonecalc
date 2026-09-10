@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { SCALE, pct, letterFor, gradeWord, neededOnFinal, gpaLetter, gpaPercent, round1, round2 } from "./lib/grades.js";
 import { TIPS, FAQS } from "./data/content.js";
+import { ARTICLES } from "./data/articles.js";
 import { page, SITE, BUILD } from "./lib/template.js";
 
 const OUT = "dist";
@@ -38,6 +39,7 @@ const hubCards = except => `<section class="related"><h2>More grade tools</h2><u
   ["/test-average-calculator/", "Test Average Calculator", "Quiz & test score averages"],
   ["/gpa-calculator/", "GPA Calculator", "4.0-scale, credit-weighted"],
   ["/grading-scale/", "Grading Scale", "Letter ↔ percent conversion"],
+  ["/guides/", "Grade & GPA Guides", "How grading really works"],
 ].filter(c => c[0] !== except).map(c => `<li><a href="${c[0]}"><strong>${c[1]}</strong><span>${c[2]}</span></a></li>`).join("")}</ul></section>`;
 
 // ---------------- widgets (server-rendered, client-powered) ----------------
@@ -243,6 +245,37 @@ ${scaleTable()}
 <section class="prose"><h2>Where the 10-point scale came from</h2><p>The 90/80/70/60 banding became the de-facto US standard in the 20th century because it made mental math easy in a 100-point world. Plenty of alternatives exist — 7-point scales at some universities (93/85/77…), pure curve-based grading, and competency scales that skip letters entirely. When your class uses one of those, the percentages here won't match, but the calculators still will: they work from whatever cutoffs you have.</p></section>
 ${tipsBlock("scale", 2)}
 ${hubCards("/grading-scale/")}`,
+}));
+
+// ---------------- guides ----------------
+for (const a of ARTICLES) {
+  write(`/guides/${a.slug}`, page({
+    title: `${a.title} | ${SITE.name}`,
+    desc: a.desc,
+    canonical: `/guides/${a.slug}/`,
+    h1: a.title,
+    crumbs: [{ href: "/", label: "Home" }, { href: "/guides/", label: "Guides" }, { label: a.title.split(":")[0] }],
+    schema: { "@context": "https://schema.org", "@type": "Article", headline: a.title,
+      description: a.desc, author: { "@type": "Organization", name: SITE.name } },
+    body: `<section class="prose">${a.body}</section>
+<section class="related"><h2>More guides</h2><ul class="links">
+${ARTICLES.filter(x => x.slug !== a.slug).map(x => `<li><a href="/guides/${x.slug}/">${x.title.split(":")[0]}</a></li>`).join("")}
+</ul></section>
+${hubCards("")}`,
+  }));
+}
+write("/guides", page({
+  title: `Grade & GPA Guides — How Grading Really Works | ${SITE.name}`,
+  desc: `Plain-English guides to college grading: points vs weighted systems, rounding policies, finals-week triage, and GPA systems compared.`,
+  canonical: "/guides/", h1: "Grade & GPA Guides",
+  crumbs: [{ href: "/", label: "Home" }, { label: "Guides" }],
+  body: `<p class="lede">The calculators give you the number; these guides explain the system behind it — how courses are actually graded, what rounding policies really say, and how to spend finals week where the letters move.</p>
+<ul class="cards">${ARTICLES.map(a => `<li><a href="/guides/${a.slug}/"><strong>${a.title.split(":")[0]}</strong><span>${a.desc.split(" — ")[0].split(", ")[0]}</span></a></li>`).join("")}</ul>
+<section class="prose"><h2>Why the system matters more than the score</h2>
+<p>An 85 means different things in a points course, a weighted course and a curved one — and a semester of grade anxiety usually traces back to not knowing which system you're standing in. Each guide above is written to be read once, early in a term, so the rest of the semester is arithmetic instead of dread. The calculators handle the arithmetic.</p>
+<h2>What to read when</h2>
+<p>Start of term: read <a href="/guides/how-college-grading-works/">how grading works</a> and find your course's system in the syllabus. Mid-term wobble: the trend advice in the same guide, plus a pass through the <a href="/weighted-grade-calculator/">weighted calculator</a> with your real numbers. Three weeks before finals: the <a href="/guides/the-895-problem-grade-rounding/">rounding guide</a> — that's the correct moment to ask about boundaries, not after grades post. Finals week itself: <a href="/guides/finals-week-triage/">triage</a>, before you open a single notebook. And when applications or internships ask for a number, the <a href="/guides/gpa-systems-explained/">GPA systems guide</a> covers which number they actually mean.</p></section>
+${hubCards("")}`,
 }));
 
 // ---------------- legal + home ----------------
