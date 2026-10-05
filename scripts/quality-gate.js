@@ -43,5 +43,51 @@ try { new Function(fs.readFileSync("dist/g.js", "utf8")); } catch (e) { bad.push
 for (const req of ["dist/ads.txt", "dist/CNAME", "dist/sitemap.xml", "dist/robots.txt", "dist/.nojekyll"])
   if (!fs.existsSync(req)) bad.push("missing " + req);
 if (!fs.readFileSync("dist/ads.txt", "utf8").includes("pub-6956651563030013")) bad.push("ads.txt missing pub id");
+// ---- study pages: every resource link must be well-formed, external and annotated
+{
+  const { SUBJECTS, KINDS } = await import("../data/study.js");
+  const seenUrl = new Map();
+  for (const sub of SUBJECTS) {
+    const f = `dist/study/${sub.slug}/index.html`;
+    if (!fs.existsSync(f)) { bad.push(`study: /study/${sub.slug}/ did not build`); continue; }
+    const h = fs.readFileSync(f, "utf8");
+    if (!sub.resources.length) bad.push(`study/${sub.slug}: no resources`);
+    for (const r of sub.resources) {
+      if (!/^https:\/\//.test(r.url)) bad.push(`study/${sub.slug}: "${r.name}" is not an https URL`);
+      if (!KINDS[r.kind]) bad.push(`study/${sub.slug}: "${r.name}" has unknown kind "${r.kind}"`);
+      if (!r.note || r.note.split(/\s+/).length < 8)
+        bad.push(`study/${sub.slug}: "${r.name}" needs a note saying when to use it`);
+      if (!h.includes(r.url)) bad.push(`study/${sub.slug}: "${r.name}" missing from the built page`);
+      // nofollow + new tab on every outbound link: these are editorial references,
+      // not endorsements we want to pass ranking signal to.
+      const tag = h.match(new RegExp(`<a href="${r.url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*>`));
+      if (tag && !/nofollow/.test(tag[0])) bad.push(`study/${sub.slug}: "${r.name}" link is missing rel=nofollow`);
+      seenUrl.set(r.url, (seenUrl.get(r.url) || 0) + 1);
+    }
+    if (!/final grade calculator/i.test(h)) bad.push(`study/${sub.slug}: no link back to a calculator`);
+  }
+  if (!fs.existsSync("dist/study/index.html")) bad.push("study: /study/ hub did not build");
+  // the worked example in the study prose must match the real formula
+  const hub = fs.existsSync("dist/study/chemistry/index.html")
+    ? fs.readFileSync("dist/study/chemistry/index.html", "utf8") : "";
+  const m = hub.match(/sitting at (\d+)%, an A needs ([\d.]+)% and a B needs ([\d.]+)%/);
+  if (!m) bad.push("study: worked example sentence missing");
+  else {
+    const [, cur, a, b] = m;
+    if (+a !== neededOnFinal(+cur, 0.2, 90) || +b !== neededOnFinal(+cur, 0.2, 80))
+      bad.push(`study: worked example is wrong — ${cur}% actually needs ${neededOnFinal(+cur,0.2,90)}/${neededOnFinal(+cur,0.2,80)}`);
+  }
+}
+// ---- changelog: the footer stamps "Last updated" from this on every page
+{
+  const { CHANGELOG } = await import("../data/changelog.js");
+  const newest = CHANGELOG[0]?.date;
+  if (!newest) bad.push("changelog is empty");
+  else {
+    const ageDays = Math.floor((Date.now() - Date.parse(newest + "T12:00:00Z")) / 86400000);
+    if (ageDays > 60) bad.push(`newest changelog entry is ${ageDays} days old (${newest}) — a stale "Last updated" stamp is worse than none`);
+  }
+  if (!fs.existsSync("dist/changelog/index.html")) bad.push("/changelog/ did not build");
+}
 if (bad.length) { console.error("GATE FAILED (" + bad.length + "):\n" + bad.slice(0, 20).map(b => " - " + b).join("\n")); process.exit(1); }
 console.log(`gate passed: ${pages.length} pages, unique titles, math verified, all pages >250 words`);

@@ -3,6 +3,8 @@ import path from "path";
 import { SCALE, pct, letterFor, gradeWord, neededOnFinal, gpaLetter, gpaPercent, round1, round2 } from "./lib/grades.js";
 import { TIPS, FAQS } from "./data/content.js";
 import { ARTICLES } from "./data/articles.js";
+import { SUBJECTS, KINDS } from "./data/study.js";
+import { CHANGELOG } from "./data/changelog.js";
 import { page, SITE, BUILD } from "./lib/template.js";
 
 const OUT = "dist";
@@ -146,6 +148,13 @@ ${weights.map(w => `<tr><td>${w}%</td>${targets.map(([, t]) => {
 </tbody></table>
 <section class="prose"><h2>Reading this table</h2><p>"Locked in" means even a zero on the final keeps that grade. "Not possible" means a perfect final still wouldn't get you there — with a ${cur}% and a heavily weighted final, your ceiling is ${round1(cur * 0.5 + 100 * 0.5)}% (50% weight) to ${round1(cur * 0.9 + 100 * 0.1)}% (10% weight). The math: needed = (target − current × (1 − weight)) ÷ weight.</p></section>
 ${tipsBlock("ft" + cur, 2)}
+<section class="prose"><h2>${w20(90) > 100 ? "The A is gone — spend the time where it still moves" : w20(90) >= 90 ? "That is a demanding final. Here is where to put the hours" : "Knowing the number is the easy part"}</h2>
+<p>${w20(90) > 100
+  ? `At ${cur}% with a 20%-weighted final an A is out of reach, and that is genuinely useful information: it means these hours are worth more spent on a course where the letter can still move. Rank your courses by how much a grade can shift per hour before you open a book — the <a href="/guides/finals-week-triage/">finals-week triage guide</a> is a method for doing exactly that.`
+  : w20(90) >= 90
+  ? `Needing ${Math.max(0, w20(90))}% on a final is a real ask, and the difference between students who hit it and students who do not is rarely hours — it is studying the right thing. Every subject has a specific step where grades break, and revising around it is the most common way to work hard and gain nothing.`
+  : `You need ${Math.max(0, w20(90))}% for an A, which is reachable. The failure mode from here is spreading effort evenly instead of aiming it at the part of the course that actually carries marks.`}</p>
+<p>We keep free study resources for ${SUBJECTS.length} subjects — what specifically loses students marks in that course, free courses and open textbooks worth the time, and separate plans for whether you have a week or one night. ${SUBJECTS.slice(0, 5).map(x => `<a href="/study/${x.slug}/">${x.subject}</a>`).join(", ")}, or <a href="/study/">all ${SUBJECTS.length} subjects</a>.</p></section>
 ${faqBlock(faqs)}
 <section class="related"><h2>Different current grade?</h2><ul class="links">${
       [cur - 2, cur - 1, cur + 1, cur + 2].filter(c => c >= 60 && c <= 95).map(c => `<li><a href="/final-grade/${c}/">I have a ${c}</a></li>`).join("")
@@ -278,6 +287,109 @@ write("/guides", page({
 ${hubCards("")}`,
 }));
 
+
+// ---------------- study resources: the "now what" layer ----------------
+// A student who has just learned they need 94% on the final has a second
+// problem this site never answered. These pages answer it with free resources
+// only, each vetted and annotated with when to reach for it.
+// Worked example used in the study-page prose. Computed, never hand-written —
+// a wrong number here is worse than no example on a site that sells arithmetic.
+const EG = { cur: 88, w: 0.2 };
+EG.a = neededOnFinal(EG.cur, EG.w, 90);
+EG.b = neededOnFinal(EG.cur, EG.w, 80);
+const escS = v => String(v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const subjIndex = Object.fromEntries(SUBJECTS.map(s => [s.slug, s]));
+
+function resourceList(rs) {
+  return `<ul class="resources">${rs.map(r => `<li>
+<a href="${r.url}" rel="noopener nofollow" target="_blank"><strong>${escS(r.name)}</strong></a>
+<span class="kind kind-${r.kind}">${KINDS[r.kind]}</span>
+<span class="note">${r.note}</span>
+</li>`).join("")}</ul>`;
+}
+
+for (const sub of SUBJECTS) {
+  const others = SUBJECTS.filter(x => x.slug !== sub.slug);
+  const pairs = (sub.pairs || []).map(k => subjIndex[k]).filter(Boolean);
+  write(`/study/${sub.slug}`, page({
+    title: `${sub.title} | ${SITE.name}`,
+    desc: sub.desc,
+    canonical: `/study/${sub.slug}/`,
+    h1: sub.title.split(":")[0],
+    crumbs: [{ href: "/", label: "Home" }, { href: "/study/", label: "Free study help" }, { label: sub.subject }],
+    schema: { "@context": "https://schema.org", "@type": "Article", headline: sub.title,
+      description: sub.desc, author: { "@type": "Organization", name: SITE.name } },
+    body: `<p class="lede">${sub.lede}</p>
+<section class="prose"><h2>Why ${sub.subject.toLowerCase()} grades actually slip</h2>
+${sub.why.map(w => `<p>${w}</p>`).join("")}</section>
+
+<section class="prose"><h2>Free resources worth your time</h2>
+<p>Everything below is free to use without payment. The note on each one says when to reach for it, because the usual problem is not a shortage of material — it is picking the wrong kind of material for the stage you are at.</p>
+${resourceList(sub.resources)}</section>
+
+<section class="prose"><h2>What to do with the time you actually have</h2>
+<h3>If you have the rest of the term</h3><p>${sub.plan.term}</p>
+<h3>If you have a week</h3><p>${sub.plan.week}</p>
+<h3>If you have tonight</h3><p>${sub.plan.night}</p></section>
+
+<section class="prose"><h2>Work out what you actually need first</h2>
+<p>Before you spend a weekend on this, get the number. If the final is worth 20% and you are sitting at ${EG.cur}%, an A needs ${EG.a}% and a B needs ${EG.b}% — those two facts call for completely different weeks. Run your real numbers through the <a href="/">final grade calculator</a>, then come back and pick the plan that matches the gap. The <a href="/guides/finals-week-triage/">finals-week triage guide</a> covers how to split time across several courses at once.</p></section>
+
+${pairs.length ? `<section class="related"><h2>Often taken alongside</h2><ul class="links">${pairs.map(x => `<li><a href="/study/${x.slug}/">${x.subject} study help</a></li>`).join("")}</ul></section>` : ""}
+<section class="related"><h2>Other subjects</h2><ul class="links">${others.filter(x => !(sub.pairs || []).includes(x.slug)).map(x => `<li><a href="/study/${x.slug}/">${x.subject}</a></li>`).join("")}</ul></section>
+${hubCards("")}`,
+  }));
+}
+
+write("/study", page({
+  title: `Free Study Resources by Subject — Courses, Videos and Textbooks | ${SITE.name}`,
+  desc: `Vetted free study resources for ${SUBJECTS.length} college subjects: free courses, video channels and open textbooks, with notes on when to use which — and why each course loses students marks.`,
+  canonical: "/study/", h1: "Free Study Help by Subject",
+  crumbs: [{ href: "/", label: "Home" }, { label: "Free study help" }],
+  body: `<p class="lede">The calculator tells you that you need 94% on the final. That is the useful half of the answer. This is the other half: for ${SUBJECTS.length} subjects, why the course costs students marks, and the free resources worth the hours you have left.</p>
+<ul class="cards">${SUBJECTS.map(x => `<li><a href="/study/${x.slug}/"><strong>${x.subject}</strong><span>${x.resources.length} free resources</span></a></li>`).join("")}</ul>
+
+<section class="prose"><h2>What's on these pages</h2>
+<p>Each subject page has three parts. First, an honest read on <strong>where that specific course loses people</strong> — not study advice in general, but the particular step where grades break: stoichiometry in chemistry, the algebra underneath the calculus, the gap between recognising and recalling in biology. Knowing the failure mode is most of the fix, because it tells you what to study rather than how hard.</p>
+<p>Second, <strong>free resources with a note on when to use each one</strong>. There is no shortage of free material online; there is a shortage of judgement about which kind helps at which stage. A full lecture series is the right answer when you missed three weeks and the wrong answer when you are stuck on one homework problem at midnight. The notes say which is which.</p>
+<p>Third, <strong>three plans by time remaining</strong> — the rest of the term, a week, or tonight. These are genuinely different strategies, and the most common mistake in finals week is running the term-length plan with four days left.</p>
+
+<h2>Everything here is free, and that is the whole filter</h2>
+<p>Every resource listed is free to access without payment: Khan Academy, OpenStax's open textbooks, MIT OpenCourseWare, Harvard's CS50, Yale Open Courses, the Purdue OWL, and a small number of YouTube channels that are genuinely better than the alternatives. Nothing here is a paid tutoring service, nothing is an affiliate link, and nothing is listed because someone asked us to list it. Links open in a new tab and we get nothing if you click them.</p>
+<p>Two free resources are not listed per subject because they apply to all of them and both are better than anything on this page: <strong>your professor's office hours</strong>, which are almost always empty, and <strong>your campus tutoring centre</strong>, which you have already paid for in fees. Students consistently underuse both and then pay for tutoring that duplicates them.</p>
+
+<h2>Get the number before you pick a plan</h2>
+<p>Study effort should be allocated against the actual gap, and most students never calculate it. If you need a 72% on the final to hold a B, that is a different fortnight from needing a 96% for an A — and in some cases the honest answer is that the grade is already decided and your hours belong in another course. Run the numbers in the <a href="/">final grade calculator</a> first; the <a href="/guides/finals-week-triage/">triage guide</a> explains how to rank several courses against each other once you have them.</p></section>
+${hubCards("")}`,
+}));
+
+
+// ---------------- changelog ----------------
+// Counted, not asserted: the two page families whose numbers the gate recomputes.
+const MATH_VERIFIED = scorePages.length + CURS.length;
+const fmtD = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB",
+  { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+write("/changelog", page({
+  title: `What's New | ${SITE.name}`,
+  desc: `Release history for ${SITE.name} — what was added and when, including the free study resources and the guides section.`,
+  canonical: "/changelog/", h1: "What's New",
+  crumbs: [{ href: "/", label: "Home" }, { label: "What's New" }],
+  body: `<p class="lede">This site is maintained rather than published once and left alone. Everything below shipped on the date shown.</p>
+<section class="prose">
+${CHANGELOG.map(e => `<article class="release"><h2>${escS(e.title)}</h2>
+<p class="release-date"><time datetime="${e.date}">${fmtD(e.date)}</time></p><p>${e.body}</p></article>`).join("")}
+</section>
+<section class="prose"><h2>How the numbers stay right</h2>
+<p>Every deploy runs a gate before it ships. The gate recomputes the arithmetic on each of the ${MATH_VERIFIED} generated calculator pages and compares it against what the page actually says — percentage, letter grade and the score needed on the final at every exam weight. It also checks that no two pages share a title, that no page falls below its word floor, and that every outbound study link is well formed and carries a note explaining when to use it. If any check fails the deploy is blocked rather than published, which is the only guarantee worth making on a site whose entire job is arithmetic.</p>
+<p>The published formula is on the <a href="/">home page</a> so you can check us: needed = (target − current × (1 − weight)) ÷ weight. If a number here ever disagrees with your syllabus, your syllabus wins — <a href="/contact/">tell us</a> and we will fix the page.</p></section>
+<section class="related"><h2>Start here</h2><ul class="links">
+<li><a href="/">Final grade calculator</a></li>
+<li><a href="/study/">Free study help</a></li>
+<li><a href="/guides/">Grade &amp; GPA guides</a></li>
+</ul></section>
+${hubCards("")}`,
+}));
+
 // ---------------- legal + home ----------------
 const LEGAL = {
   about: ["About CapstoneCalc", `<p>CapstoneCalc is a free suite of grade calculators for students: what you need on the final, weighted class grades, test averages, GPA on the 4.0 scale, and plain-English answers to questions like "what grade is 42 out of 50?".</p><h2>How it works</h2><p>Every calculator runs entirely in your browser — no accounts, no stored data, no "sign up to see your result". Type your numbers, press calculate, get the answer. Refresh the page and nothing remains.</p><h2>Our conventions</h2><p>Letter-grade mappings follow the most common US 10-point scale (90/80/70/60 with plus-minus bands in thirds), GPA uses the standard unweighted 4.0 convention, and the what-do-I-need-on-my-final math is the same weighted-average algebra your professor uses. Every page reminds you that your syllabus is the final authority, because it is — schools vary on cutoffs, rounding and weighting, and no calculator outranks the registrar.</p><h2>Why "Capstone"?</h2><p>The site began as a capstone-semester side project, built by a student who was tired of re-deriving the same "what do I need on the final" algebra every December. It's maintained as a permanently free tool, supported by advertising rather than subscriptions or data collection.</p>`],
@@ -301,6 +413,9 @@ ${finalWidget()}
 <section class="related"><h2>Jump straight to your situation</h2><ul class="links">${
     [75, 78, 80, 82, 85, 88, 90, 92].map(c => `<li><a href="/final-grade/${c}/">I have a ${c}</a></li>`).join("")}</ul></section>
 ${hubCards("/")}
+<section class="prose"><h2>You have the number. Now what?</h2>
+<p>Knowing you need a 94% is only half an answer — the other half is what to do about it, and that is a different problem for every subject. We keep free study resources for ${SUBJECTS.length} college subjects: what actually loses students marks in that specific course, the free courses, open textbooks and video channels worth your remaining hours, and three plans depending on whether you have a term, a week or one night. Everything listed is free, and nothing on it is an affiliate link.</p>
+<ul class="links">${SUBJECTS.slice(0, 8).map(x => `<li><a href="/study/${x.slug}/">${x.subject} help</a></li>`).join("")}<li><a href="/study/"><strong>All ${SUBJECTS.length} subjects →</strong></a></li></ul></section>
 ${scaleTable()}
 ${tipsBlock("home", 3)}
 ${faqBlock(FAQS)}`,

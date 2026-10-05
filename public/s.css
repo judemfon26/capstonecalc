@@ -120,6 +120,22 @@ footer a{color:var(--text-3)}
 @keyframes cap-toss{0%{transform:rotate(0) translateY(0)}40%{transform:rotate(-18deg) translateY(-7px)}70%{transform:rotate(10deg) translateY(2px)}100%{transform:rotate(0) translateY(0)}}
 @keyframes card-in{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes copy-pop{0%{transform:scale(1)}40%{transform:scale(1.06)}100%{transform:scale(1)}}
+footer .updated{margin:.2rem 0 0;font-size:.8rem;opacity:.9}
+.release{padding:1rem 0 1.1rem;border-bottom:1px solid var(--border)}
+.release:last-child{border-bottom:0}
+.release h2{margin:0 0 .15rem}
+.release-date{margin:0 0 .5rem;font-size:.78rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--acc-text)}
+
+/* ---------- study resource lists ---------- */
+.resources{list-style:none;padding:0;margin:.9rem 0 0;display:grid;gap:.55rem}
+.resources li{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:.8rem .9rem;display:grid;gap:.3rem}
+.resources li>a{font-size:1rem;text-decoration:none;color:var(--acc2-text)}
+.resources li>a:hover strong{text-decoration:underline}
+.resources .kind{justify-self:start;font-size:.7rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:.14rem .45rem;border-radius:999px;background:var(--inset);color:var(--text-3)}
+.resources .kind-course{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc-text)}
+.resources .kind-book{background:color-mix(in srgb,var(--acc2) 16%,transparent);color:var(--acc2-text)}
+.resources .note{color:var(--text-2);font-size:.9rem;line-height:1.5}
+
 @media(max-width:640px){header{padding:.75rem 1rem}.tag{display:none}main{padding:1rem 1rem 6.5rem}}
 @media(max-width:420px){.go{width:100%;white-space:nowrap}.addrow{width:100%}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto}}
